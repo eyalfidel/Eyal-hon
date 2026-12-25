@@ -79,8 +79,8 @@ dialog h2{font-size:24px;margin-bottom:10px}dialog table,.act table{width:100%;b
  .side,.lots{height:calc(100vh - 20px)}.side{grid-template-rows:auto auto minmax(0,1fr) auto auto;align-content:stretch}.side #mine{overflow:auto;order:0}.lg{order:1}
 }
 @container(min-width:620px){
- .sq .n{display:flex;flex-direction:column;justify-content:center;flex:none;font:600 clamp(10px,1.5cqw,15px)/1.08 Txt;padding:2px 2px 6px;text-align:center;min-height:36%}.sq .n small{font-size:inherit;font-weight:500;color:var(--soft)}
- .s1:not(.corner) .n,.s3:not(.corner) .n{min-height:0;display:block;padding:3px 3px 8px}.s1 .n small,.s3 .n small{margin-inline-start:5px}.sq.corner .n{min-height:24%;font-weight:700}
+ .sq .n{display:flex;flex-direction:column;justify-content:center;flex:none;font:600 clamp(10px,1.5cqw,15px)/1.08 Txt;padding:0 1px 6px;text-align:center;height:calc(3.24em + 8px)}.sq .n small{font-size:inherit;font-weight:500;color:var(--soft)}
+ .s1:not(.corner) .n,.s3:not(.corner) .n{height:calc(1.08em + 11px);display:block;padding:3px 1px 8px;white-space:nowrap}.s1 .n small,.s3 .n small{margin-inline-start:3px}.sq.corner .n{height:calc(1.08em + 14px);font-weight:700}
  .sq .bar{height:13%}.s1 .bar,.s3 .bar{height:17%}.bar i{width:9px;height:9px}.bar i.big{width:20px;height:11px}.bar{gap:3px!important}.mid h1{font-size:10cqw}.die{width:8cqw;height:8cqw;border-radius:1.6cqw;padding:1cqw}.pc{width:4.4cqw;height:4.4cqw}
 }
 @media(prefers-reduced-motion:reduce){.pc{transition:none}.roll .die{animation:none}}

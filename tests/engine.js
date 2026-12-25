@@ -32,10 +32,11 @@ for (const k in D.decks) for (const c of D.decks[k].cards) for (const f of 'mf')
 // house rules, the Center and the parking pot
 const roll = (r, sum, twin) => { for (let x = 1; x < 9e5; x++) { r.seed = x; const c = JSON.parse(JSON.stringify(r)); if (!H.act(c, { type: 'roll' })) return null; if (c.dice[0] + c.dice[1] === sum && (c.dice[0] === c.dice[1]) === !!twin) return c; } };
 const fresh = o => { const r = mk(2, 3, 0, o); r.cur = 0; return r; };
+assert.equal(D.opts.pot, false);
 let r = fresh({ start: 400 }); r.players[0].pos = 33; assert.equal(roll(r, 7).players[0].cash, 1900); r.players[0].pos = 36; assert.equal(roll(r, 7).players[0].pos, 3); assert.equal(roll(r, 7).players[0].cash, 1700);
-r = fresh(); r.pot = 260; r.players[0].pos = 16; let e = roll(r, 4, true); assert.equal(e.players[0].cash, 1760); assert.equal(e.pot, 0); assert.equal(e.phase, 'end');
+r = fresh({ pot: true }); r.pot = 260; r.players[0].pos = 16; let e = roll(r, 4, true); assert.equal(e.players[0].cash, 1760); assert.equal(e.pot, 0); assert.equal(e.phase, 'end');
 r = fresh({ pot: false }); r.players[0].pos = 13; assert.equal(roll(r, 7).players[0].cash, 1500);
-r = fresh(); const tax = D.board.findIndex(q => q.type === 'tax'); r.players[0].pos = tax - 7 < 0 ? tax - 7 + 40 : tax - 7; e = roll(r, 7); assert.equal(e.pot, D.board[tax].amount);
+r = fresh({ pot: true }); const tax = D.board.findIndex(q => q.type === 'tax'); r.players[0].pos = tax - 7 < 0 ? tax - 7 + 40 : tax - 7; e = roll(r, 7); assert.equal(e.pot, D.board[tax].amount);
 r = fresh(); r.players[0].pos = 10; r.players[0].jail = 1; assert(H.act(r, { type: 'payExit' })); assert.equal(r.phase, 'end'); assert.equal(r.players[0].cash, 1450); assert.equal(H.act(r, { type: 'roll' }), false); assert.equal(r.players[0].jail, 0);
 r = fresh(); r.players[0].pos = 10; r.players[0].jail = 3; e = roll(r, 7); assert.equal(e.players[0].pos, 10); assert.equal(e.players[0].jail, 0); assert.equal(e.phase, 'end'); e = roll(r, 8, true); assert.equal(e.players[0].pos, 18);
 for (const jr of [false, true]) { r = fresh({ jailRent: jr }); r.own = { 39: 1 }; r.players[1].jail = 1; r.players[0].pos = 32; assert.equal(roll(r, 7).players[0].cash, jr ? 1450 : 1500); }

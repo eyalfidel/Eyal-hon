@@ -1,9 +1,10 @@
 (() => {
 const D = globalThis.HON_DATA, H = globalThis.HON, A = globalThis.HON_ART, B = D.board, $ = i => document.getElementById(i), app = $('app'), dlg = $('dlg');
-const COL = ['#d6336c', '#1450a8', '#2b8a3e', '#c2410c', '#6741d9', '#0b7285', '#7a4a12', '#343a40'], KEY = 'eyal-hon-game', PKEY = 'eyal-hon-players', OKEY = 'eyal-hon-rules';
+const COL = ['#d6336c', '#1450a8', '#2b8a3e', '#c2410c', '#6741d9', '#0b7285', '#7a4a12', '#343a40'], KEY = 'eyal-hon-game', PKEY = 'eyal-hon-players', OKEY = 'eyal-hon-rules-2';
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), nis = n => `${n.toLocaleString('he-IL')}\u00a0ש"ח`;
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches, wait = ms => new Promise(r => setTimeout(r, ms));
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const short = t => t.replace('תחנת ', '').replace('שדרות ', "שד' ");
 const color = i => B[i].type === 'street' ? D.groups[B[i].group].color : '#1450a8';
 const chip = (p, c = 'dot') => `<span class="${c}" style="--o:${COL[p.token]}">${A.token(D.tokens[p.token][0])}</span>`;
 let s = null, shown = [], busy = false, run = 0;
@@ -56,7 +57,7 @@ const mid = n => (n === 1 ? .8 : n === 11 ? 11.4 : n - .5 + .6 - 0) / 12.2 * 100
 function play() {
   run++; busy = false; shown = s.players.map(p => p.pos); store.set(KEY, s); if (dlg.open) dlg.close();
   app.innerHTML = `<main class="game"><div id="board">${B.map((q, i) => { const [r, c] = cell(i), corner = i % 10 === 0;
-    return `<button class="sq s${sideOf(i)}${corner ? ' corner' : ''}" data-sq="${i}" style="grid-area:${r}/${c};${q.type === 'street' ? `--c:${color(i)}` : ''}">${A.of(q)}${q.type === 'street' ? '<span class="bar"></span>' : ''}<span class="n">${esc(q.name)}${q.price ? `<small>${q.price}</small>` : ''}</span></button>`; }).join('')}
+    return `<button class="sq s${sideOf(i)}${corner ? ' corner' : ''}" data-sq="${i}" style="grid-area:${r}/${c};${q.type === 'street' ? `--c:${color(i)}` : ''}">${A.of(q)}${q.type === 'street' ? '<span class="bar"></span>' : ''}<span class="n">${esc(short(q.name))}${q.price ? `<small>${q.price}</small>` : ''}</span></button>`; }).join('')}
   <div class="mid">${A.skyline}<div class="in"><h1>איל הון</h1><div class="dice" id="dice"></div></div><p id="pot"></p></div>${s.players.map((p, i) => `<span class="pc" id="pc${i}" style="--o:${COL[p.token]}">${A.token(D.tokens[p.token][0])}</span>`).join('')}</div>
   <div class="side"><section class="panel act" id="panel"></section><section class="panel"><div class="ps" id="ps"></div></section><section class="panel" id="mine"></section><section class="panel lg"><ol class="log" id="log"></ol></section><div class="foot"><button id="rules">חוקים</button><button id="quit">משחק חדש</button></div></div>
   <div class="lots"><section class="panel" id="map"></section></div></main>`;
@@ -116,7 +117,7 @@ const ROWS = [...D.groups.map((g, k) => [g.name, B.flatMap((q, i) => q.type === 
 function map() {
   const v = viewer();
   $('map').innerHTML = `<div class="hd"><h2>כל הנכסים</h2><small>המסגרת בצבע של הבעלים</small></div>${ROWS.map(([name, m]) => { const o = s.own[m[0]], all = o !== undefined && H.full(s, o, m[0]), k = m.filter(i => s.own[i] === v).length;
-    return `<div class="gr${all ? ' all' : ''}" style="${all ? `--o:${COL[s.players[o].token]};` : ''}--c:${color(m[0])}"><p><b>${name}</b><span>${all ? `הכול של ${esc(s.players[o].name)}` : k ? `${k} מתוך ${m.length} שלך` : ''}</span></p><div class="n${m.length}">${m.map(i => { const w = s.own[i]; return `<button class="mp${w === undefined ? ' none' : ''}${s.mort[i] ? ' mo' : ''}" data-l="${i}" style="${w === undefined ? '' : `--o:${COL[s.players[w].token]}`}" aria-label="${esc(B[i].name)}, ${w === undefined ? 'פנוי' : 'של ' + esc(s.players[w].name)}">${esc(B[i].name.replace('תחנת ', '').replace('שדרות ', "שד' "))}<span class="hm">${homes(s.apt[i])}</span></button>`; }).join('')}</div></div>`; }).join('')}`;
+    return `<div class="gr${all ? ' all' : ''}" style="${all ? `--o:${COL[s.players[o].token]};` : ''}--c:${color(m[0])}"><p><b>${name}</b><span>${all ? `הכול של ${esc(s.players[o].name)}` : k ? `${k} מתוך ${m.length} שלך` : ''}</span></p><div class="n${m.length}">${m.map(i => { const w = s.own[i]; return `<button class="mp${w === undefined ? ' none' : ''}${s.mort[i] ? ' mo' : ''}" data-l="${i}" style="${w === undefined ? '' : `--o:${COL[s.players[w].token]}`}" aria-label="${esc(B[i].name)}, ${w === undefined ? 'פנוי' : 'של ' + esc(s.players[w].name)}">${esc(short(B[i].name))}<span class="hm">${homes(s.apt[i])}</span></button>`; }).join('')}</div></div>`; }).join('')}`;
 }
 function squareLine(i, p) {
   const q = B[i], o = s.own[i]; if (q.type === 'jail') return p && p.jail ? 'הלכת לאיבוד' : 'רק חותכים דרך הסנטר'; if (q.type === 'start') return s.opts.start > D.salary ? `מעבר ${D.salary}, נחיתה בול ${nis(s.opts.start)}` : `כל מעבר כאן: ${nis(D.salary)}`; if (q.type === 'parking') return s.opts.pot ? `בקופה: ${nis(s.pot)}` : 'התור נעצר כאן';
