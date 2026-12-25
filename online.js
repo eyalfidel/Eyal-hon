@@ -1,7 +1,7 @@
 // Playing from several devices: opening a room, joining it, the lobby, and staying connected.
 (() => {
 // Where the rooms live. On the game's own Worker it is the same address; other addresses use SERVER.
-const SERVER = '', own = /\.workers\.dev$|^localhost$|^127\./.test(location.hostname), base = own ? location.origin : SERVER;
+const SERVER = 'https://eyal-hon.eyal-fidel.workers.dev', at = location.hostname, own = /\.workers\.dev$|^localhost$|^127\./.test(at), base = own ? location.origin : /^hon\.eyalfidel\.com$|\.github\.io$/.test(at) ? SERVER : '';
 const $ = i => document.getElementById(i), U = () => globalThis.HON_UI, A = globalThis.HON_ART, D = globalThis.HON_DATA, NAME = 'eyal-hon-me';
 let ws = null, code = '', tv = false, info = null, tries = 0, timer = 0, heard = 0, drawn = '';
 const key = () => { let k = U().store.get('eyal-hon-key'); if (!k) { k = crypto.randomUUID(); U().store.set('eyal-hon-key', k); } return memo ||= k; }; let memo;

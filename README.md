@@ -12,6 +12,7 @@
 
 - `server/room.js`: השרת. Cloudflare Worker, וכל חדר הוא Durable Object. החוקים רצים שם, והטלפונים רק מבקשים מהלך. חדר נמחק אחרי שבוע בלי משחק.
 - `online.js`: פתיחת חדר, הצטרפות, טלוויזיה וחיבור מחדש. `SERVER` הוא כתובת השרת כשהמשחק יושב בכתובת אחרת.
+- כתובות: הדף ב-`hon.eyalfidel.com` (GitHub Pages, רשומת CNAME ב-Spaceship), החדרים ב-`eyal-hon.eyal-fidel.workers.dev`.
 - הרצה מקומית: `npm install` ואז `npm run dev`. העלאה: `npm run deploy`, או חיבור המאגר ב-Cloudflare.
 - בדיקות (כשהשרת המקומי רץ): `node tests/rooms.js` משחק משחקים שלמים מול השרת, `node tests/rooms-ui.js <תיקייה>` פותח שני טלפונים וטלוויזיה.
 
