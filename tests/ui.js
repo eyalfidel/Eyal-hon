@@ -6,7 +6,7 @@ const { chromium, devices } = require('playwright'), path = require('path');
     const { defaultBrowserType, ...ctx } = o, p = await (await b.newContext(ctx)).newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
     await p.addInitScript(() => { const t = setTimeout; window.setTimeout = (f, ms) => t(f, window.FAST ? 0 : ms); });
     await p.goto('file://' + path.resolve(__dirname, '../index.html')); await p.waitForTimeout(300); await p.screenshot({ path: `${out}/${name}-1.png` });
-    await p.fill('#n0', 'איל'); await p.selectOption('#rounds', '15'); await p.tap('form .go:not(#resume)'); await p.waitForTimeout(300); await p.evaluate(() => { FAST = 1; });
+    await p.fill('#n0', 'איל'); await p.selectOption('#rounds', '15'); await p.tap('#start'); await p.waitForTimeout(300); await p.evaluate(() => { FAST = 1; });
     const seen = {}; let i = 0, over = false; const T = Date.now();
     while (Date.now() - T < 50000) {
       const st = await p.evaluate(() => { const s = HON_UI.state, w = s && HON.actor(s); return s && { ph: s.phase, me: w !== null && !s.players[w].bot, over: s.phase === 'over' }; });

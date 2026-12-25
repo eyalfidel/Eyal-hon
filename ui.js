@@ -20,7 +20,7 @@ function setup() {
   ${ok ? '<div class="row" style="margin-bottom:22px"><button type="button" class="b go" id="resume">המשך המשחק השמור</button></div>' : ''}
   <h2>מי משחק?</h2><p class="hint">לחיצה על הכלי מחליפה אותו. לשון זכר או נקבה: כך המשחק יפנה לכל אחד.</p><div id="pls"></div><div class="row" style="margin-top:14px"><button type="button" class="b no" id="addH">הוספת שחקן</button><button type="button" class="b no" id="addB">הוספת מחשב</button></div>
   <div class="opts"><label>אורך המשחק<select id="rounds"><option value="0">עד שנשאר שחקן אחד</option><option value="15">קצר, 15 סיבובים</option><option value="30">בינוני, 30 סיבובים</option></select></label>
-  <label class="ck"><input type="checkbox" id="auc">מכירה פומבית כשמוותרים על נכס</label></div><div class="row"><button class="b go">מתחילים</button></div></form></main>`;
+  <label class="ck"><input type="checkbox" id="auc">מכירה פומבית כשמוותרים על נכס</label></div><div class="row"><button type="button" class="b go" id="start">מתחילים</button></div></form></main>`;
   $('rounds').value = opts.rounds; $('auc').checked = opts.auction;
   const free = () => D.tokens.findIndex((_, i) => !list.some(p => p.token === i));
   const draw = () => {
@@ -37,7 +37,8 @@ function setup() {
     if (b.id === 'addB') { const n = BOTS.find(x => !list.some(p => p.name === x[0])) || BOTS[0]; list.push({ name: n[0], token: free(), form: n[1], bot: true }); draw(); }
     if (b.id === 'resume') { s = store.get(KEY); play(); } };
   f.oninput = e => { const d = e.target.dataset; if (d.n) list[d.n].name = e.target.value; if (d.f) list[d.f].form = e.target.value; if (d.b) list[d.b].bot = !!e.target.value; store.set(PKEY, list); };
-  f.onsubmit = e => { e.preventDefault(); opts = { rounds: +$('rounds').value, auction: $('auc').checked };
+  f.onsubmit = e => { e.preventDefault(); $('start').click(); };
+  $('start').onclick = () => { opts = { rounds: +$('rounds').value, auction: $('auc').checked };
     s = H.create({ ...opts, seed: crypto.getRandomValues(new Int32Array(1))[0], players: list.map((p, i) => ({ ...p, name: p.name.trim() || `שחקן ${i + 1}` })) }); play(); };
   draw();
 }
@@ -45,11 +46,10 @@ function setup() {
 /* ---- board ---- */
 const sideOf = i => Math.floor(i / 10), cell = i => { const k = i % 10; return [[11, 11 - k], [11 - k, 1], [1, 1 + k], [1 + k, 11]][sideOf(i)]; };
 const mid = n => (n === 1 ? .8 : n === 11 ? 11.4 : n - .5 + .6 - 0) / 12.2 * 100, at = i => { const [r, c] = cell(i); return [mid(c), mid(r)]; };
-const iconOf = q => q.type === 'card' ? q.deck : q.type;
 function play() {
   run++; busy = false; shown = s.players.map(p => p.pos); store.set(KEY, s); if (dlg.open) dlg.close();
   app.innerHTML = `<main class="game"><div id="board">${B.map((q, i) => { const [r, c] = cell(i), corner = i % 10 === 0;
-    return `<button class="sq s${sideOf(i)}${corner ? ' corner' : ''}" data-sq="${i}" style="grid-area:${r}/${c};${q.type === 'street' ? `--c:${color(i)}` : ''}">${q.type === 'street' ? '<span class="bar"></span>' : A.icon(iconOf(q))}<span class="n">${esc(q.name)}</span>${q.price ? `<span class="p">${q.price}</span>` : ''}</button>`; }).join('')}
+    return `<button class="sq s${sideOf(i)}${corner ? ' corner' : ''}" data-sq="${i}" style="grid-area:${r}/${c};${q.type === 'street' ? `--c:${color(i)}` : ''}">${A.of(q)}${q.type === 'street' ? '<span class="bar"></span>' : ''}<span class="n">${esc(q.name)}${q.price ? `<small>${q.price}</small>` : ''}</span></button>`; }).join('')}
   <div class="mid">${A.skyline}<div class="in"><h1>איל הון</h1><div class="dice" id="dice"></div></div></div>${s.players.map((p, i) => `<span class="pc" id="pc${i}" style="--o:${COL[p.token]}">${A.token(D.tokens[p.token][0])}</span>`).join('')}</div>
   <div class="side"><section class="panel" id="panel"></section><section class="panel"><div class="ps" id="ps"></div></section><section class="panel"><ol class="log" id="log"></ol></section><div class="foot"><button id="rules">חוקים</button><button id="quit">משחק חדש</button></div></div></main>`;
   $('board').onclick = e => { const b = e.target.closest('[data-sq]'); if (b) deed(+b.dataset.sq); };
@@ -63,7 +63,7 @@ function place() {
   const by = {}; shown.forEach((q, i) => { if (!s.players[i].out) (by[q] ||= []).push(i); });
   const wide = $('board').clientWidth >= 620;
   s.players.forEach((p, i) => { const e = $('pc' + i); e.hidden = p.out; e.classList.toggle('me', i === s.cur && s.phase !== 'over'); if (p.out) { e.style.display = 'none'; return; }
-    const g = by[shown[i]], k = g.indexOf(i), [ax, ay] = at(shown[i]), sh = wide && shown[i] % 10 ? 3.2 : 0, sd = sideOf(shown[i]), x = ax + [0, -sh, 0, sh][sd], y = ay + [sh, 0, -sh, 0][sd], w = g.length > 1 ? 2.1 : 0, a = k / g.length * 6.283; e.style.left = x + Math.cos(a) * w + '%'; e.style.top = y + Math.sin(a) * w + '%'; });
+    const g = by[shown[i]], k = g.indexOf(i), [ax, ay] = at(shown[i]), x = ax, y = ay - (wide ? 1.7 : 0), w = g.length > 1 ? 2.1 : 0, a = k / g.length * 6.283; e.style.left = x + Math.cos(a) * w + '%'; e.style.top = y + Math.sin(a) * w + '%'; });
 }
 function render() {
   $('dice').innerHTML = (s.dice || []).map(n => `<span class="die">${Array.from({ length: 9 }, (_, i) => `<i class="${pips[n].includes(i) ? 'on' : ''}"></i>`).join('')}</span>`).join('');
@@ -75,7 +75,7 @@ function render() {
   $('log').innerHTML = s.log.slice().reverse().map(l => `<li><b style="--o:${COL[s.players[l.p].token]}">${esc(s.players[l.p].name)}</b> ${esc(l.t)}</li>`).join('');
   place(); panel();
 }
-const sign = (i, extra = '') => `<div class="sign${B[i].type === 'street' ? ' c' : ''}" style="--c:${color(i)}"><h3>${esc(B[i].name)}</h3><p>${B[i].type === 'street' ? D.groups[B[i].group].name + '. ' : ''}${extra}</p></div>`;
+const sign = (i, extra = '') => `<div class="sign${B[i].type === 'street' ? ' c' : ''}" style="--c:${color(i)}">${A.of(B[i])}<div><h3>${esc(B[i].name)}</h3><p>${B[i].type === 'street' ? D.groups[B[i].group].name + '. ' : ''}${extra}</p></div></div>`;
 const btn = (a, t, c = '', x = '') => `<button class="b ${c}" data-a="${a}" ${x}>${t}</button>`;
 function panel() {
   const w = H.actor(s);
@@ -86,7 +86,7 @@ function panel() {
   if (ph === 'roll') h = p.jail ? `<p class="msg">הלכת לאיבוד בסנטר, ניסיון ${p.jail} מתוך 3. דאבל מוציא החוצה.</p><div class="row">${btn('roll', 'זריקת קוביות', 'go')}${btn('payExit', `תשלום ${D.exit} ויציאה`, '', p.cash < D.exit ? 'disabled' : '')}${p.free.length ? btn('cardExit', 'שימוש בכרטיס יציאה') : ''}${manage}</div>`
     : `${s.dbl ? '<p class="msg">דאבל! עוד זריקה.</p>' : ''}<div class="row">${btn('roll', 'זריקת קוביות', 'go')}${manage}</div>`;
   if (ph === 'buy') h = sign(p.pos, `מחיר ${nis(q.price)}`) + `<div class="row">${btn('buy', `קנייה ב-${q.price}`, 'go', p.cash < q.price ? 'disabled' : '')}${btn('decline', s.opts.auction ? 'ויתור ומכירה פומבית' : 'ויתור', 'no')}</div>${p.cash < q.price ? '<p class="hint">אין מספיק מזומן לקנייה.</p>' : ''}`;
-  if (ph === 'card') { const d = D.decks[s.card.deck]; h = `<div class="card ${s.card.deck}"><small>${d.lead}</small><p>${esc(F(d.cards[s.card.id][0]))}</p></div><div class="row">${btn('card', 'הבנתי', 'go')}</div>`; }
+  if (ph === 'card') { const d = D.decks[s.card.deck]; h = `<div class="card ${s.card.deck}">${A.scene(s.card.deck)}<small>${d.lead}</small><p>${esc(F(d.cards[s.card.id][0]))}</p></div><div class="row">${btn('card', 'הבנתי', 'go')}</div>`; }
   if (ph === 'auction') { const a = s.auction, m = a.bid; h = sign(a.sq, a.lead === null ? 'מכירה פומבית, אין עדיין הצעה' : `ההצעה הגבוהה: ${nis(m)}, ${esc(s.players[a.lead].name)}`) + `<div class="row">${[10, 50, 100].map(x => btn('bid', nis(m + x), x === 10 ? 'go' : '', `data-v="${m + x}" ${p.cash < m + x ? 'disabled' : ''}`)).join('')}${btn('pass', 'פרישה', 'no')}</div>`; }
   if (ph === 'debt') { const d = s.debts[0]; h = `<p class="msg">חוב של <b>${nis(d.amount)}</b> ${d.to === null ? 'לקופה' : 'ל' + esc(s.players[d.to].name)}. ${p.cash < d.amount ? 'אפשר למכור דירות או למשכן נכסים.' : 'יש מספיק כסף לתשלום.'}</p><div class="row">${btn('payDebt', 'תשלום החוב', 'go', p.cash < d.amount ? 'disabled' : '')}${btn('assets', 'הנכסים שלי')}${p.cash < d.amount ? btn('bankrupt', 'פשיטת רגל', 'bad') : ''}</div>`; }
   if (ph === 'trade') { const t = s.trade; h = `<p class="msg"><b>${esc(s.players[t.from].name)}</b> ${H.say('{מציע|מציעה}', s.players[t.from].form)} עסקה:</p><table class="sheet" style="width:100%"><tr><td>${F('{תקבל|תקבלי}')}</td><td>${bundle(t.give)}</td></tr><tr><td>${F('{תיתן|תיתני}')}</td><td>${bundle(t.get)}</td></tr></table><div class="row">${btn('accept', 'מסכימים', 'go')}${btn('reject', 'לא תודה', 'no')}</div>`; }
