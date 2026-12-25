@@ -56,11 +56,12 @@ const sideOf = i => Math.floor(i / 10), cell = i => { const k = i % 10; return [
 const mid = n => (n === 1 ? .8 : n === 11 ? 11.4 : n - .5 + .6 - 0) / 12.2 * 100, at = i => { const [r, c] = cell(i); return [mid(c), mid(r)]; };
 function play() {
   run++; busy = false; shown = s.players.map(p => p.pos); store.set(KEY, s); if (dlg.open) dlg.close();
-  app.innerHTML = `<main class="game"><div id="board">${B.map((q, i) => { const [r, c] = cell(i), corner = i % 10 === 0;
+  app.innerHTML = `<main class="game"><div class="stage"><div id="board">${B.map((q, i) => { const [r, c] = cell(i), corner = i % 10 === 0;
     return `<button class="sq s${sideOf(i)}${corner ? ' corner' : ''}" data-sq="${i}" style="grid-area:${r}/${c};${q.type === 'street' ? `--c:${color(i)}` : ''}">${A.of(q)}${q.type === 'street' ? '<span class="bar"></span>' : ''}<span class="n">${esc(short(q.name))}${q.price ? `<small>${q.price}</small>` : ''}</span></button>`; }).join('')}
   <div class="mid">${A.skyline}<div class="in"><h1>איל הון</h1><div class="dice" id="dice"></div></div><p id="pot"></p></div>${s.players.map((p, i) => `<span class="pc" id="pc${i}" style="--o:${COL[p.token]}">${A.token(D.tokens[p.token][0])}</span>`).join('')}</div>
-  <div class="side"><section class="panel act" id="panel"></section><section class="panel"><div class="ps" id="ps"></div></section><section class="panel" id="mine"></section><section class="panel lg"><ol class="log" id="log"></ol></section><div class="foot"><button id="rules">חוקים</button><button id="quit">משחק חדש</button></div></div>
-  <div class="lots"><section class="panel" id="map"></section></div></main>`;
+  <div class="core"><section class="panel act" id="panel"></section><section class="panel lg"><ol class="log" id="log"></ol></section></div></div>
+  <div class="side"><section class="panel pp"><div class="ps" id="ps"></div></section><section class="panel" id="mine"></section></div>
+  <div class="lots"><div class="foot"><h1>איל הון</h1><button id="rules">חוקים</button><button id="quit">משחק חדש</button></div><section class="panel" id="map"></section></div></main>`;
   $('mine').onclick = $('map').onclick = e => { const b = e.target.closest('[data-l]'); if (b) deed(+b.dataset.l); else if (e.target.closest('#deal')) trade(); };
   $('board').onclick = e => { const b = e.target.closest('[data-sq]'); if (b) deed(+b.dataset.sq); };
   $('panel').onclick = e => { const b = e.target.closest('[data-a]'); if (b && !busy) command(b.dataset); };
