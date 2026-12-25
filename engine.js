@@ -13,16 +13,17 @@ function rnd(s) { // mulberry32
 const die = s => 1 + Math.floor(rnd(s) * 6);
 const shuffle = (s, a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd(s) * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-function create({ players, seed, rounds = 0, auction = true }) {
-  const s = { v: 1, seed: seed | 0, opts: { rounds, auction }, cur: 0, round: 1, turn: 1, phase: 'roll', dice: null, dbl: 0, again: false,
-    own: {}, apt: {}, mort: {}, card: null, auction: null, trade: null, debts: [], move: 0, winner: null, log: [], decks: {},
-    players: players.map(p => ({ name: p.name, token: p.token, form: p.form, bot: !!p.bot, cash: D.cash, pos: 0, jail: 0, out: false, free: [], tried: 0 })) };
+function create({ players, seed, ...o }) {
+  const opts = { ...D.opts }; for (const k in opts) if (o[k] !== undefined) opts[k] = o[k];
+  const s = { v: 2, seed: seed | 0, opts, pot: 0, cur: 0, round: 1, turn: 1, phase: 'roll', dice: null, dbl: 0, again: false,
+    own: {}, apt: {}, mort: {}, card: null, auction: null, trade: null, debts: [], winner: null, log: [], decks: {},
+    players: players.map(p => ({ name: p.name, token: p.token, form: p.form, bot: !!p.bot, cash: opts.cash, pos: 0, jail: 0, out: false, free: [], tried: 0 })) };
   for (const k in D.decks) s.decks[k] = shuffle(s, D.decks[k].cards.map((_, i) => i));
   s.cur = Math.floor(rnd(s) * players.length); s.first = s.cur;
   note(s, s.cur, '{פותח|פותחת} את המשחק');
   return s;
 }
-const note = (s, p, t) => { s.log.push({ p, t: say(t, s.players[p].form) }); if (s.log.length > 60) s.log.shift(); };
+const note = (s, p, t) => { s.log.push({ p, t: say(t, s.players[p].form), n: s.turn }); if (s.log.length > 60) s.log.shift(); };
 const alive = s => s.players.flatMap((p, i) => p.out ? [] : [i]);
 const actor = s => s.phase === 'over' ? null : s.phase === 'debt' ? s.debts[0].from : s.phase === 'auction' ? s.auction.in[s.auction.turn] : s.phase === 'trade' ? s.trade.to : s.cur;
 const holds = (s, p, sq) => s.own[sq] === p;
@@ -30,26 +31,26 @@ const full = (s, p, sq) => members[sq].every(i => holds(s, p, i));
 const built = (s, sq) => members[sq].some(i => s.apt[i]);
 const lots = (s, p) => Object.keys(s.own).map(Number).filter(i => s.own[i] === p).sort((a, b) => a - b);
 
+const rentAt = (s, sq, n) => n ? B[sq].rent[n] : B[sq].rent[0] * (s.opts.double && full(s, s.own[sq], sq) ? 2 : 1);
 function rent(s, sq, sum, mode) {
   const q = B[sq], o = s.own[sq];
-  if (q.type === 'street') { const n = s.apt[sq] || 0; return n ? q.rent[n] : q.rent[0] * (full(s, o, sq) ? 2 : 1); }
+  if (q.type === 'street') return rentAt(s, sq, s.apt[sq] || 0);
   const n = members[sq].filter(i => holds(s, o, i)).length;
   return q.type === 'train' ? D.trainRent[n - 1] * (mode === 'near' ? 2 : 1) : sum * (mode === 'near' ? D.showRent[1] : D.showRent[n - 1]);
 }
-function pay(s, from, to, amount) { // to = null is the bank
+function pay(s, from, to, amount, fine) { // to = null is the city; a fine goes to the parking pot
   if (amount <= 0) return;
-  if (s.players[from].cash >= amount) { s.players[from].cash -= amount; if (to !== null) s.players[to].cash += amount; } else s.debts.push({ from, to, amount });
+  if (s.players[from].cash >= amount) { s.players[from].cash -= amount; if (to !== null) s.players[to].cash += amount; else if (fine && s.opts.pot) s.pot += amount; } else s.debts.push({ from, to, amount, fine: !!fine });
 }
 function settle(s) {
   if (s.phase === 'over') return;
   if (s.debts.length) { s.phase = 'debt'; return; }
-  if (s.move) { const n = s.move; s.move = 0; return advance(s, (s.players[s.cur].pos + n) % N); }
   s.phase = s.again ? 'roll' : 'end';
 }
 function toJail(s) { const p = s.players[s.cur]; p.pos = JAIL; p.jail = 1; s.again = false; note(s, s.cur, '{הלך|הלכה} לאיבוד בסנטר'); settle(s); }
 function advance(s, to, mode) {
   const p = s.players[s.cur];
-  if (to < p.pos) { p.cash += D.salary; note(s, s.cur, `{עבר|עברה} בנתיבי איילון {וקיבל|וקיבלה} ${D.salary} ש"ח`); }
+  if (to < p.pos) { const x = to === 0 && !mode ? s.opts.start : D.salary; p.cash += x; note(s, s.cur, `${x > D.salary ? '{נחת|נחתה} בול על' : '{עבר|עברה} ב'}נתיבי איילון {וקיבל|וקיבלה} ${x} ש"ח`.replace('עלנתיבי', 'על נתיבי')); }
   p.pos = to; land(s, mode);
 }
 function land(s, mode) {
@@ -57,28 +58,27 @@ function land(s, mode) {
   if (q.price) {
     if (s.own[sq] === undefined) { s.phase = 'buy'; return; }
     const o = s.own[sq];
-    if (o !== c && !s.mort[sq]) { const r = rent(s, sq, sum, mode); note(s, c, `{חייב|חייבת} ${r} ש"ח ל${s.players[o].name} על ${q.name}`); pay(s, c, o, r); }
-  } else if (q.type === 'tax') { note(s, c, `{שילם|שילמה} ${q.amount} ש"ח: ${q.name}`); pay(s, c, null, q.amount); }
+    if (o !== c && !s.mort[sq] && s.players[o].jail && !s.opts.jailRent) note(s, c, `לא {משלם|משלמת} על ${q.name}: ${s.players[o].name} ${say('{אבוד|אבודה}', s.players[o].form)} בסנטר`);
+    else if (o !== c && !s.mort[sq]) { const r = rent(s, sq, sum, mode); note(s, c, `{חייב|חייבת} ${r} ש"ח ל${s.players[o].name} על ${q.name}`); pay(s, c, o, r); }
+  } else if (q.type === 'tax') { note(s, c, `{שילם|שילמה} ${q.amount} ש"ח: ${q.name}`); pay(s, c, null, q.amount, true); }
   else if (q.type === 'card') { s.card = { deck: q.deck, id: s.decks[q.deck].shift() }; s.phase = 'card'; return; }
   else if (q.type === 'parking') {
-    const d = die(s); s.park = d;
-    if (d > 4) { s.players[c].cash += D.parking.win; note(s, c, `{מצא|מצאה} חניה מתחת לבית! ${D.parking.win} ש"ח`); }
-    else if (d > 2) note(s, c, '{מסתובב|מסתובבת} בשכונה ועדיין {מחפש|מחפשת} חניה');
-    else { note(s, c, `{התייאש|התייאשה} {ונכנס|ונכנסה} לחניון: ${D.parking.lose} ש"ח`); pay(s, c, null, D.parking.lose); }
+    s.again = false; const x = s.pot; s.pot = 0; s.players[c].cash += x;
+    note(s, c, x ? `{מצא|מצאה} חניה, ובה קופה של ${x} ש"ח! התור נעצר` : '{מצא|מצאה} חניה. התור נעצר');
   } else if (q.type === 'tojail') return toJail(s);
   settle(s);
 }
 function useCard(s) {
   const { deck, id } = s.card, [, act, x] = D.decks[deck].cards[id], c = s.cur, p = s.players[c];
   s.card = null; if (act !== 'free') s.decks[deck].push(id);
-  if (act === 'go') return advance(s, x);
+  if (act === 'go') return advance(s, x, 'card');
   if (act === 'near') { let i = p.pos; do i = (i + 1) % N; while (B[i].type !== x); return advance(s, i, 'near'); }
   if (act === 'back') { p.pos = (p.pos - x + N) % N; return land(s); }
   if (act === 'jail') return toJail(s);
   if (act === 'free') p.free.push(deck);
   if (act === 'get') p.cash += x;
-  if (act === 'pay') pay(s, c, null, x);
-  if (act === 'fix') pay(s, c, null, lots(s, c).reduce((t, i) => t + ((s.apt[i] || 0) === 5 ? x[1] : (s.apt[i] || 0) * x[0]), 0));
+  if (act === 'pay') pay(s, c, null, x, true);
+  if (act === 'fix') pay(s, c, null, lots(s, c).reduce((t, i) => t + ((s.apt[i] || 0) === 5 ? x[1] : (s.apt[i] || 0) * x[0]), 0), true);
   if (act === 'each') for (const o of alive(s)) if (o !== c) x > 0 ? pay(s, o, c, x) : pay(s, c, o, -x);
   settle(s);
 }
@@ -103,7 +103,7 @@ function bankrupt(s) {
   s.debts = s.debts.filter(d => d.from !== from && d.to !== from);
   note(s, from, '{פשט|פשטה} רגל {ועבר|ועברה} לפתח תקווה');
   if (alive(s).length === 1) return finish(s);
-  if (from === s.cur) { s.again = false; s.move = 0; }
+  if (from === s.cur) s.again = false;
   settle(s);
   if (s.phase === 'end' && s.players[s.cur].out) next(s);
 }
@@ -119,6 +119,7 @@ const tradeOk = (s, t) => {
   const some = x => x.cash || x.free || x.lots.length;
   return t.to !== t.from && s.players[t.to] && !s.players[t.to].out && side(t.from, t.give) && side(t.to, t.get) && (some(t.give) || some(t.get));
 };
+const items = x => [...x.lots.map(i => B[i].name), ...(x.cash ? [`${x.cash} ש"ח`] : []), ...(x.free ? ['כרטיס יציאה'] : [])].join(' + ') || 'כלום';
 function closeAuction(s) {
   const a = s.auction, w = a.lead; s.auction = null;
   if (w === null) note(s, s.cur, `אף אחד לא רצה את ${B[a.sq].name}`);
@@ -131,13 +132,13 @@ function act(s, a) {
   switch (a.type) {
     case 'roll': case 'payExit': case 'cardExit': {
       if (ph !== 'roll') return false;
-      if (a.type === 'payExit') { if (!p.jail || p.cash < D.exit) return false; p.cash -= D.exit; p.jail = 0; note(s, who, `{שילם|שילמה} ${D.exit} ש"ח {ויצא|ויצאה} מהסנטר`); return true; }
-      if (a.type === 'cardExit') { if (!p.jail || !p.free.length) return false; const d = p.free.shift(); s.decks[d].push(D.decks[d].cards.findIndex(c => c[1] === 'free')); p.jail = 0; note(s, who, '{מצא|מצאה} את היציאה מהסנטר'); return true; }
-      const d = s.dice = [die(s), die(s)], twin = d[0] === d[1]; s.again = false; s.park = 0;
+      if (a.type === 'payExit') { if (!p.jail || p.cash < D.exit) return false; p.cash -= D.exit; p.jail = 0; s.phase = 'end'; note(s, who, `{שילם|שילמה} ${D.exit} ש"ח {ויצא|ויצאה} מהסנטר. ממשיכים בתור הבא`); return true; }
+      if (a.type === 'cardExit') { if (!p.jail || !p.free.length) return false; const d = p.free.shift(); s.decks[d].push(D.decks[d].cards.findIndex(c => c[1] === 'free')); p.jail = 0; s.phase = 'end'; note(s, who, '{יצא|יצאה} מהסנטר עם כרטיס. ממשיכים בתור הבא'); return true; }
+      const d = s.dice = [die(s), die(s)], twin = d[0] === d[1]; s.again = false;
       if (p.jail) {
         if (twin) { p.jail = 0; note(s, who, '{זרק|זרקה} דאבל {ומצא|ומצאה} את היציאה!'); }
         else if (p.jail < 3) { p.jail++; note(s, who, 'עדיין בסנטר. שוב אותה קומה'); s.phase = 'end'; return true; }
-        else { p.jail = 0; note(s, who, `{שילם|שילמה} ${D.exit} ש"ח {ויצא|ויצאה} מהסנטר`); s.move = d[0] + d[1]; pay(s, who, null, D.exit); settle(s); return true; }
+        else { p.jail = 0; note(s, who, `{שילם|שילמה} ${D.exit} ש"ח {ויצא|ויצאה} מהסנטר. ממשיכים בתור הבא`); pay(s, who, null, D.exit); settle(s); return true; }
       } else if (twin && ++s.dbl === 3) { note(s, who, 'דאבל שלישי ברצף'); toJail(s); return true; } else s.again = twin;
       advance(s, (p.pos + d[0] + d[1]) % N); return true;
     }
@@ -145,17 +146,17 @@ function act(s, a) {
     case 'decline': {
       if (ph !== 'buy') return false; note(s, who, `{ויתר|ויתרה} על ${B[p.pos].name}`);
       if (!s.opts.auction) { settle(s); return true; }
-      const n = s.players.length, order = []; for (let k = 1; k <= n; k++) { const i = (who + k) % n; if (!s.players[i].out && s.players[i].cash >= 10) order.push(i); }
+      const n = s.players.length, order = []; for (let k = 1; k <= n; k++) { const i = (who + k) % n; if (!s.players[i].out && s.players[i].cash >= 1) order.push(i); }
       s.auction = { sq: p.pos, bid: 0, lead: null, in: order, turn: 0 }; s.phase = 'auction'; if (!order.length) closeAuction(s); return true;
     }
-    case 'bid': { const x = s.auction; if (ph !== 'auction' || !Number.isInteger(a.amount) || a.amount < x.bid + 10 || a.amount > p.cash) return false; x.bid = a.amount; x.lead = who; if (x.in.length === 1) closeAuction(s); else x.turn = (x.turn + 1) % x.in.length; return true; }
+    case 'bid': { const x = s.auction; if (ph !== 'auction' || !Number.isInteger(a.amount) || a.amount < x.bid + 1 || a.amount > p.cash) return false; x.bid = a.amount; x.lead = who; if (x.in.length === 1) closeAuction(s); else x.turn = (x.turn + 1) % x.in.length; return true; }
     case 'pass': { const x = s.auction; if (ph !== 'auction') return false; x.in.splice(x.turn, 1); if (x.turn >= x.in.length) x.turn = 0; if (!x.in.length || (x.in.length === 1 && x.lead !== null)) closeAuction(s); return true; }
     case 'card': if (ph !== 'card') return false; useCard(s); return true;
     case 'build': if (!mine || !can.build(s, who, a.sq)) return false; p.cash -= D.groups[B[a.sq].group].build; s.apt[a.sq] = (s.apt[a.sq] || 0) + 1; note(s, who, s.apt[a.sq] === 5 ? `{הקים|הקימה} בניין ב${B[a.sq].name}` : `{בנה|בנתה} דירה ב${B[a.sq].name}`); return true;
     case 'sell': if (!(mine || ph === 'debt') || !can.sell(s, who, a.sq)) return false; p.cash += D.groups[B[a.sq].group].build / 2; if (!--s.apt[a.sq]) delete s.apt[a.sq]; note(s, who, `{מכר|מכרה} דירה ב${B[a.sq].name}`); return true;
     case 'mortgage': if (!(mine || ph === 'debt') || !can.mortgage(s, who, a.sq)) return false; p.cash += B[a.sq].price / 2; s.mort[a.sq] = true; note(s, who, `{משכן|משכנה} את ${B[a.sq].name}`); return true;
     case 'redeem': if (!mine || !can.redeem(s, who, a.sq)) return false; p.cash -= Math.ceil(B[a.sq].price * .55); delete s.mort[a.sq]; note(s, who, `{פדה|פדתה} את ${B[a.sq].name}`); return true;
-    case 'payDebt': { const d = s.debts[0]; if (ph !== 'debt' || p.cash < d.amount) return false; s.debts.shift(); pay(s, d.from, d.to, d.amount); note(s, who, `{שילם|שילמה} חוב של ${d.amount} ש"ח`); settle(s); return true; }
+    case 'payDebt': { const d = s.debts[0]; if (ph !== 'debt' || p.cash < d.amount) return false; s.debts.shift(); pay(s, d.from, d.to, d.amount, d.fine); note(s, who, `{שילם|שילמה} חוב של ${d.amount} ש"ח`); settle(s); return true; }
     case 'bankrupt': if (ph !== 'debt' || p.cash >= s.debts[0].amount) return false; bankrupt(s); return true;
     case 'offer': { const t = { from: who, to: a.to, give: a.give, get: a.get, back: ph }; if (!mine || !tradeOk(s, t)) return false; p.tried = s.turn; s.trade = t; s.phase = 'trade'; return true; }
     case 'accept': case 'reject': {
@@ -164,7 +165,7 @@ function act(s, a) {
       F.cash += t.get.cash - t.give.cash; p.cash += t.give.cash - t.get.cash;
       t.give.lots.forEach(i => s.own[i] = t.to); t.get.lots.forEach(i => s.own[i] = t.from);
       const g = F.free.splice(0, t.give.free), h = p.free.splice(0, t.get.free); F.free.push(...h); p.free.push(...g);
-      note(s, t.to, `{סגר|סגרה} עסקה עם ${F.name}`); return true;
+      note(s, t.to, `{סגר|סגרה} עסקה עם ${F.name}: {קיבל|קיבלה} ${items(t.give)}, {ונתן|ונתנה} ${items(t.get)}`); return true;
     }
     case 'end': if (ph !== 'end') return false; next(s); return true;
   }
@@ -224,5 +225,5 @@ function bot(s) {
     }
   }
 }
-globalThis.HON = { create, act, actor, bot, rent, can, lots, worth, full, members, say, alive, judge, JAIL, N };
+globalThis.HON = { create, act, actor, bot, rent, rentAt, can, lots, worth, full, members, say, alive, judge, JAIL, N };
 })();

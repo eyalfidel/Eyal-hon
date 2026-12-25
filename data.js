@@ -91,5 +91,6 @@ const decks = {
 };
 const tokens = [['bike', 'אופניים'], ['scooter', 'קורקינט'], ['rickshaw', 'ריקשה'], ['moto', 'אופנוע'], ['car', 'מכונית'], ['stroller', 'עגלת תינוק'], ['dog', 'כלב'], ['surf', 'גלשן']];
 globalThis.HON_DATA = { groups, board, decks, tokens, salary: 200, cash: 1500, exit: 50, trainRent: [25, 50, 100, 200], showRent: [4, 10],
-  parking: { win: 100, lose: 50 } };
+  // house rules chosen before the game. start: what landing exactly on the first square pays
+  opts: { rounds: 0, cash: 1500, start: 200, pot: true, auction: true, double: true, jailRent: false } };
 })();
