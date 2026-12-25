@@ -23,7 +23,7 @@ function create({ players, seed, ...o }) {
   note(s, s.cur, '{פותח|פותחת} את המשחק');
   return s;
 }
-const note = (s, p, t) => { s.log.push({ p, t: say(t, s.players[p].form), n: s.turn }); if (s.log.length > 60) s.log.shift(); };
+const note = (s, p, t, deal) => { s.log.push({ p, t: say(t, s.players[p].form), n: s.turn, ...(deal && { deal }) }); if (s.log.length > 60) s.log.shift(); };
 const alive = s => s.players.flatMap((p, i) => p.out ? [] : [i]);
 const actor = s => s.phase === 'over' ? null : s.phase === 'debt' ? s.debts[0].from : s.phase === 'auction' ? s.auction.in[s.auction.turn] : s.phase === 'trade' ? s.trade.to : s.cur;
 const holds = (s, p, sq) => s.own[sq] === p;
@@ -128,7 +128,7 @@ function closeAuction(s) {
 }
 // Every move in the game. Returns false, changing nothing, when the move is not allowed.
 function act(s, a) {
-  const who = actor(s), p = s.players[who], ph = s.phase, mine = ph === 'roll' || ph === 'end';
+  const who = actor(s), p = s.players[who], ph = s.phase, mine = ph === 'roll' || ph === 'end', raise = mine || ph === 'debt' || ph === 'buy' || ph === 'auction'; // raise: when money can be raised
   switch (a.type) {
     case 'roll': case 'payExit': case 'cardExit': {
       if (ph !== 'roll') return false;
@@ -153,15 +153,15 @@ function act(s, a) {
     case 'pass': { const x = s.auction; if (ph !== 'auction') return false; x.in.splice(x.turn, 1); if (x.turn >= x.in.length) x.turn = 0; if (!x.in.length || (x.in.length === 1 && x.lead !== null)) closeAuction(s); return true; }
     case 'card': if (ph !== 'card') return false; useCard(s); return true;
     case 'build': if (!mine || !can.build(s, who, a.sq)) return false; p.cash -= D.groups[B[a.sq].group].build; s.apt[a.sq] = (s.apt[a.sq] || 0) + 1; note(s, who, s.apt[a.sq] === 5 ? `{הקים|הקימה} בניין ב${B[a.sq].name}` : `{בנה|בנתה} דירה ב${B[a.sq].name}`); return true;
-    case 'sell': if (!(mine || ph === 'debt') || !can.sell(s, who, a.sq)) return false; p.cash += D.groups[B[a.sq].group].build / 2; if (!--s.apt[a.sq]) delete s.apt[a.sq]; note(s, who, `{מכר|מכרה} דירה ב${B[a.sq].name}`); return true;
-    case 'mortgage': if (!(mine || ph === 'debt') || !can.mortgage(s, who, a.sq)) return false; p.cash += B[a.sq].price / 2; s.mort[a.sq] = true; note(s, who, `{משכן|משכנה} את ${B[a.sq].name}`); return true;
+    case 'sell': if (!raise || !can.sell(s, who, a.sq)) return false; p.cash += D.groups[B[a.sq].group].build / 2; if (!--s.apt[a.sq]) delete s.apt[a.sq]; note(s, who, `{מכר|מכרה} דירה ב${B[a.sq].name}`); return true;
+    case 'mortgage': if (!raise || !can.mortgage(s, who, a.sq)) return false; p.cash += B[a.sq].price / 2; s.mort[a.sq] = true; note(s, who, `{משכן|משכנה} את ${B[a.sq].name}`); return true;
     case 'redeem': if (!mine || !can.redeem(s, who, a.sq)) return false; p.cash -= Math.ceil(B[a.sq].price * .55); delete s.mort[a.sq]; note(s, who, `{פדה|פדתה} את ${B[a.sq].name}`); return true;
     case 'payDebt': { const d = s.debts[0]; if (ph !== 'debt' || p.cash < d.amount) return false; s.debts.shift(); pay(s, d.from, d.to, d.amount, d.fine); note(s, who, `{שילם|שילמה} חוב של ${d.amount} ש"ח`); settle(s); return true; }
     case 'bankrupt': if (ph !== 'debt' || p.cash >= s.debts[0].amount) return false; bankrupt(s); return true;
-    case 'offer': { const t = { from: who, to: a.to, give: a.give, get: a.get, back: ph }; if (!mine || !tradeOk(s, t)) return false; p.tried = s.turn; s.trade = t; s.phase = 'trade'; return true; }
+    case 'offer': { const t = { from: who, to: a.to, give: a.give, get: a.get, back: ph }; if (!mine || !tradeOk(s, t)) return false; p.tried = s.turn; s.trade = t; s.phase = 'trade'; note(s, who, `{הציע|הציעה} עסקה ל${s.players[t.to].name}`, { from: t.from, to: t.to, give: t.give, get: t.get }); return true; }
     case 'accept': case 'reject': {
       if (ph !== 'trade') return false; const t = s.trade, F = s.players[t.from]; s.trade = null; s.phase = t.back;
-      if (a.type === 'reject' || !tradeOk(s, t)) { note(s, t.to, `{דחה|דחתה} את ההצעה של ${F.name}`); return true; }
+      if (a.type === 'reject' || !tradeOk(s, t)) { note(s, t.to, `{דחה|דחתה} את ההצעה של ${F.name}`, { from: t.from, to: t.to, give: t.give, get: t.get }); return true; }
       F.cash += t.get.cash - t.give.cash; p.cash += t.give.cash - t.get.cash;
       t.give.lots.forEach(i => s.own[i] = t.to); t.get.lots.forEach(i => s.own[i] = t.from);
       const g = F.free.splice(0, t.give.free), h = p.free.splice(0, t.get.free); F.free.push(...h); p.free.push(...g);

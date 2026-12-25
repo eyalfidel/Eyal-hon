@@ -43,4 +43,6 @@ for (const jr of [false, true]) { r = fresh({ jailRent: jr }); r.own = { 39: 1 }
 r = fresh({ double: false }); r.own = { 37: 1, 39: 1 }; assert.equal(H.rent(r, 39, 7), 50);
 r = fresh(); r.own = { 39: 0, 14: 1 }; assert(H.act(r, { type: 'offer', to: 1, give: { cash: 0, free: 0, lots: [39] }, get: { cash: 200, free: 0, lots: [14] } })); assert(H.act(r, { type: 'accept' })); assert(/שבזי/.test(r.log.at(-1).t) && /200/.test(r.log.at(-1).t) && r.log.at(-1).t.includes(D.board[14].name));
 r = fresh(); r.phase = 'buy'; r.players[0].pos = 39; H.act(r, { type: 'decline' }); assert.equal(H.act(r, { type: 'bid', amount: 0 }), false); assert(H.act(r, { type: 'bid', amount: 1 }));
+r = fresh(); r.own = { 5: 0 }; r.phase = 'buy'; r.players[0].pos = 39; r.players[0].cash = 310; assert.equal(H.act(r, { type: 'buy' }), false); assert(H.act(r, { type: 'mortgage', sq: 5 })); assert.equal(r.phase, 'buy'); assert(H.act(r, { type: 'buy' })); assert.equal(r.own[39], 0);
+r = fresh(); r.own = { 39: 0 }; H.act(r, { type: 'offer', to: 1, give: { cash: 0, free: 0, lots: [39] }, get: { cash: 200, free: 0, lots: [] } }); assert(/עסקה/.test(r.log.at(-1).t) && r.log.at(-1).deal.get.cash === 200); H.act(r, { type: 'reject' }); assert.equal(r.log.length, 3);
 console.log('ok');

@@ -58,10 +58,13 @@ function play() {
   run++; busy = false; shown = s.players.map(p => p.pos); store.set(KEY, s); if (dlg.open) dlg.close();
   app.innerHTML = `<main class="game"><div class="stage"><div id="board">${B.map((q, i) => { const [r, c] = cell(i), corner = i % 10 === 0;
     return `<button class="sq s${sideOf(i)}${corner ? ' corner' : ''}" data-sq="${i}" style="grid-area:${r}/${c};${q.type === 'street' ? `--c:${color(i)}` : ''}">${A.of(q)}${q.type === 'street' ? '<span class="bar"></span>' : ''}<span class="n">${esc(short(q.name))}${q.price ? `<small>${q.price}</small>` : ''}</span></button>`; }).join('')}
-  <div class="mid">${A.skyline}<div class="in"><h1>איל הון</h1><div class="dice" id="dice"></div></div><p id="pot"></p></div>${s.players.map((p, i) => `<span class="pc" id="pc${i}" style="--o:${COL[p.token]}">${A.token(D.tokens[p.token][0])}</span>`).join('')}</div>
+  <div class="mid">${A.skyline}<div class="in"><h1>איל הון</h1><div class="dice" id="dice"></div><p id="pot"></p></div></div>${s.players.map((p, i) => `<span class="pc" id="pc${i}" style="--o:${COL[p.token]}">${A.token(D.tokens[p.token][0])}</span>`).join('')}</div>
   <div class="core"><section class="panel act" id="panel"></section><section class="panel lg"><ol class="log" id="log"></ol></section></div></div>
   <div class="side"><section class="panel pp"><div class="ps" id="ps"></div></section><section class="panel" id="mine"></section></div>
-  <div class="lots"><div class="foot"><h1>איל הון</h1><button id="rules">חוקים</button><button id="quit">משחק חדש</button></div><section class="panel" id="map"></section></div></main>`;
+  <div class="lots"><div class="foot"><h1>איל הון</h1><button id="rules">חוקים</button><button id="quit">משחק חדש</button></div><section class="panel" id="map"></section></div><div id="tip" class="panel" role="tooltip" hidden></div></main>`;
+  const log = $('log'), tip = $('tip'), row = e => e.target.closest?.('[data-d]'), show = e => { const l = row(e); if (!l) return; tip.innerHTML = dealHtml(s.log[l.dataset.d].deal); tip.hidden = false; const r = l.getBoundingClientRect(), h = tip.offsetHeight; tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, r.left + r.width / 2 - tip.offsetWidth / 2)) + 'px'; tip.style.top = (r.top - h - 6 > 0 ? r.top - h - 6 : r.bottom + 6) + 'px'; }, hide = () => { tip.hidden = true; };
+  log.onpointerover = e => { if (e.pointerType === 'mouse') show(e); }; log.onpointerout = hide; log.onfocusin = show; log.onfocusout = hide; log.onscroll = hide;
+  const big = e => { const l = row(e); if (l) { hide(); open(`<h2 id="dt">הצעת העסקה</h2>${dealHtml(s.log[l.dataset.d].deal)}`); } }; log.onclick = big; log.onkeydown = e => { if (e.key === 'Enter') big(e); };
   $('mine').onclick = $('map').onclick = e => { const b = e.target.closest('[data-l]'); if (b) deed(+b.dataset.l); else if (e.target.closest('#deal')) trade(); };
   $('board').onclick = e => { const b = e.target.closest('[data-sq]'); if (b) deed(+b.dataset.sq); };
   $('panel').onclick = e => { const b = e.target.closest('[data-a]'); if (b && !busy) command(b.dataset); };
@@ -79,14 +82,15 @@ function place() {
 function render() {
   $('dice').innerHTML = (s.dice || []).map(n => `<span class="die">${Array.from({ length: 9 }, (_, i) => `<i class="${pips[n].includes(i) ? 'on' : ''}"></i>`).join('')}</span>`).join('');
   document.querySelectorAll('[data-sq]').forEach((e, i) => { const o = s.own[i], n = s.apt[i] || 0, q = B[i]; e.classList.toggle('mort', !!s.mort[i]); e.classList.toggle('here', i === s.players[s.cur].pos);
-    let m = e.querySelector('.own'); if (o === undefined) m?.remove(); else { if (!m) { m = document.createElement('span'); m.className = 'own'; e.append(m); } m.style.setProperty('--o', COL[s.players[o].token]); }
+    let m = e.querySelector('.own'); if (o === undefined) m?.remove(); else { if (!m) { m = document.createElement('span'); m.className = 'own'; e.append(m); } m.style.setProperty('--o', COL[s.players[o].token]); if (m.dataset.o !== String(o)) { m.dataset.o = o; m.innerHTML = A.token(D.tokens[s.players[o].token][0]); } } e.classList.toggle('owned', o !== undefined);
     const b = e.querySelector('.bar'); if (b) b.innerHTML = n === 5 ? '<i class="big"></i>' : '<i></i>'.repeat(n);
     e.setAttribute('aria-label', `${q.name}${o === undefined ? '' : ', שייך ל' + s.players[o].name}${n ? n === 5 ? ', בניין' : `, ${n} דירות` : ''}`); });
   $('ps').innerHTML = s.players.map((p, i) => `<button data-p="${i}" class="${i === H.actor(s) ? 'on' : ''}${p.out ? ' out' : ''}">${chip(p)}<span>${esc(p.name)}</span><b>${p.out ? 'בפתח תקווה' : nis(p.cash)}</b></button>`).join('');
-  $('log').innerHTML = s.log.slice().reverse().map(l => `<li><b style="--o:${COL[s.players[l.p].token]}">${esc(s.players[l.p].name)}</b> ${esc(l.t)}</li>`).join('');
+  const lines = s.log.map((l, i) => `<li${l.deal ? ` class="dl" tabindex="0" role="button" data-d="${i}"` : ''}><b style="--o:${COL[s.players[l.p].token]}">${esc(s.players[l.p].name)}</b> ${esc(l.t)}</li>`).reverse().join(''); if (lines !== $('log').last) { $('log').innerHTML = $('log').last = lines; $('tip').hidden = true; }
   $('pot').textContent = s.opts.pot ? `בקופת החניה: ${nis(s.pot)}` : '';
   place(); panel(); mine(); map();
 }
+const dealHtml = d => `<div class="swap">${[[d.from, d.give], [d.to, d.get]].map(([p, x]) => `<div><b>${esc(s.players[p].name)} ${H.say('{נותן|נותנת}', s.players[p].form)}</b>${bundle(x)}</div>`).join('')}</div>`;
 const sign = (i, extra = '') => `<div class="sign${B[i].type === 'street' ? ' c' : ''}" style="--c:${color(i)}">${A.of(B[i])}<div><h3>${esc(B[i].name)}</h3><p>${B[i].type === 'street' ? D.groups[B[i].group].name + '. ' : ''}${extra}</p></div></div>`;
 const btn = (a, t, c = '', x = '') => `<button class="b ${c}" data-a="${a}" ${x}>${t}</button>`;
 // The action panel keeps one size: header, body, and a button row that never moves.
@@ -98,7 +102,7 @@ function panel() {
   const news = s.log.filter(l => l.n === s.turn).slice(-2).map(l => `<p class="ev">${l.p === w ? '' : `<b>${esc(s.players[l.p].name)}</b> `}${esc(l.t)}</p>`).join('');
   if (ph === 'roll' || ph === 'end') h = sign(p.pos, squareLine(p.pos, p)) + news;
   if (ph === 'roll') { if (p.jail) { h = sign(p.pos, `ניסיון ${p.jail} מתוך 3. דאבל מוציא מיד, תשלום או כרטיס מוציאים לתור הבא.`); b = btn('roll', 'זריקת קוביות', 'go') + btn('payExit', `תשלום ${D.exit}`, '', p.cash < D.exit ? 'disabled' : '') + (p.free.length ? btn('cardExit', 'כרטיס יציאה') : ''); } else b = btn('roll', s.dbl ? 'דאבל! עוד זריקה' : 'זריקת קוביות', 'go'); }
-  if (ph === 'buy') { h = sign(p.pos, `מחיר ${nis(q.price)}`) + (p.cash < q.price ? '<p class="ev">אין מספיק מזומן לקנייה.</p>' : news); b = btn('buy', `קנייה ב-${q.price}`, 'go', p.cash < q.price ? 'disabled' : '') + btn('decline', s.opts.auction ? 'ויתור ומכירה פומבית' : 'ויתור', 'no'); }
+  if (ph === 'buy') { h = sign(p.pos, `מחיר ${nis(q.price)}`) + (p.cash < q.price ? '<p class="ev">אין מספיק מזומן. אפשר למשכן נכס או למכור דירה (לחיצה על הנכס) ואז לקנות.</p>' : news); b = btn('buy', `קנייה ב-${q.price}`, 'go', p.cash < q.price ? 'disabled' : '') + btn('decline', s.opts.auction ? 'ויתור ומכירה פומבית' : 'ויתור', 'no'); }
   if (ph === 'card') { const d = D.decks[s.card.deck]; h = `<div class="card ${s.card.deck}">${A.scene(s.card.deck)}<small>${d.lead}</small><p>${esc(F(d.cards[s.card.id][0]))}</p></div>`; b = btn('card', 'הבנתי', 'go'); }
   if (ph === 'auction') { const a = s.auction, m = a.bid; h = sign(a.sq, `מכירה פומבית. בלוח: ${nis(B[a.sq].price)}`) + `<p class="bid">${a.lead === null ? 'עוד אין הצעה' : `${nis(m)} <small>${esc(s.players[a.lead].name)}</small>`}</p>`; b = [1, 10, 100].map(x => btn('bid', `+${x}<small>${m + x}</small>`, 'up', `data-v="${m + x}" ${p.cash < m + x ? 'disabled' : ''}`)).join('') + btn('pass', 'פרישה', 'no'); }
   if (ph === 'debt') { const d = s.debts[0], no = p.cash < d.amount; h = `<p class="msg">חוב של <b>${nis(d.amount)}</b> ${d.to === null ? 'לעירייה' : 'ל' + esc(s.players[d.to].name)}. ${no ? `חסרים ${nis(d.amount - p.cash)}. אפשר למכור דירות או למשכן: לחיצה על נכס ברשימת הנכסים.` : 'יש מספיק כסף לתשלום.'}</p>`; b = btn('payDebt', 'תשלום החוב', 'go', no ? 'disabled' : '') + (no ? btn('assets', 'לנכסים שלי') + btn('bankrupt', 'פשיטת רגל', 'bad') : ''); }
@@ -155,18 +159,18 @@ function deed(i) {
   else if (q.type === 'train') t = tr('מחיר', nis(q.price)) + D.trainRent.map((r, k) => tr(k ? `בעלות על ${k + 1} תחנות` : 'תחנה אחת', nis(r), live && have === k + 1)).join('') + tr('משכנתא', nis(q.price / 2), s.mort[i]);
   else if (q.type === 'show') t = tr('מחיר', nis(q.price)) + D.showRent.map((r, k) => tr(k ? 'שני התיאטראות' : 'תיאטרון אחד', `הקוביות כפול ${r}`, live && have === k + 1)).join('') + tr('משכנתא', nis(q.price / 2), s.mort[i]);
   t = t ? `<table>${t}</table>` : `<p class="msg">${{ start: `כל מעבר בנתיבי איילון מזכה במשכורת של ${D.salary} ש"ח. נחיתה בול: ${s.opts.start} ש"ח.`, tax: `תשלום לעירייה: ${nis(q.amount || 0)}.`, card: `לוקחים קלף: "${q.deck ? D.decks[q.deck].lead : ''}"`, jail: 'מי שרק עובר הולך בשביל שמסביב, במעבר חופשי. מי שהלך לאיבוד צריך דאבל, כרטיס יציאה או 50 ש"ח.', parking: s.opts.pot ? 'מי שנוחת כאן לוקח את כל מה שנאסף בקופה, והתור נעצר, גם אחרי דאבל.' : 'מצאת חניה? התור נעצר, גם אחרי דאבל.', tojail: 'עוברים ישר לסנטר, בלי משכורת.' }[q.type]}</p>`;
-  const w = H.actor(s), act = w !== null && !s.players[w].bot, turn = act && (ph === 'roll' || ph === 'end');
-  if (o !== undefined && o === w && act && (turn || ph === 'debt')) {
+  const w = H.actor(s), act = w !== null && !s.players[w].bot, turn = act && (ph === 'roll' || ph === 'end'), raise = turn || (act && ['debt', 'buy', 'auction'].includes(ph));
+  if (o !== undefined && o === w && raise) {
     const go = (k, x, note = '') => `<div class="do"><button class="b ${k === 'build' ? 'go' : 'no'}" data-m="${k}">${x}</button>${note ? `<span>${note}</span>` : ''}</div>`, diff = k => `שכר דירה: <b>${H.rentAt(s, i, n)}</b> עכשיו, <b>${H.rentAt(s, i, k)}</b> אחרי`;
     if (turn && H.can.build(s, o, i)) acts += go('build', `${n === 4 ? 'בניין' : 'הוספת דירה'} ב-${g.build}`, diff(n + 1));
     else if (turn && g && n < 5 && !s.mort[i]) { const low = H.members[i].find(j => (s.apt[j] || 0) < n);
       acts += `<p class="hint">${!H.full(s, o, i) ? 'כדי לבנות צריך את כל השכונה.' : H.members[i].some(j => s.mort[j]) ? 'כדי לבנות צריך קודם לפדות את המשכנתאות בשכונה.' : low !== undefined ? `בונים באופן שווה: קודם ב${esc(B[low].name)}.` : 'אין מספיק מזומן לבנייה.'}</p>`; }
     if (H.can.sell(s, o, i)) acts += go('sell', `${n === 5 ? 'מכירת הבניין' : 'מכירת דירה'}, +${g.build / 2}`, diff(n - 1));
-    if (H.can.mortgage(s, o, i)) acts += go('mortgage', `משכון, +${q.price / 2}`, 'בלי שכר דירה עד הפדיון');
-    if (turn && H.can.redeem(s, o, i)) acts += go('redeem', `פדיון ב-${Math.ceil(q.price * .55)}`);
+    if (H.can.mortgage(s, o, i)) acts += go('mortgage', `משכון, +${q.price / 2}`, 'בלי שכר דירה עד הפדיון'); else if (!s.mort[i] && g && !n && H.members[i].some(j => s.apt[j])) acts += '<p class="hint">כדי למשכן צריך קודם למכור את כל הדירות בשכונה.</p>';
+    if (s.mort[i]) { const x = Math.ceil(q.price * .55); acts += turn && H.can.redeem(s, o, i) ? go('redeem', `פדיון ב-${x}`) : `<p class="hint">הנכס ממושכן. פדיון עולה ${x}${turn ? ', ואין מספיק מזומן' : ', בתחילת התור או בסופו'}.</p>`; }
     if (turn && H.can.trade(s, o, i)) acts += go('trade', 'מכירה לשחקן אחר');
   } else if (o !== undefined && turn && H.can.trade(s, o, i)) acts = `<div class="do"><button class="b no" data-m="trade">הצעה ל${esc(P.name)}</button></div>`;
-  else if (o !== undefined && !P.bot && !act) acts = '<p class="hint">אפשר לבנות, למכור ולמשכן כשמגיע התור.</p>';
+  else if (o !== undefined && !P.bot) acts = `<p class="hint">${o === w ? 'אפשר לבנות, למכור ולמשכן אחרי שמסיימים את הפעולה שעל המסך.' : `אפשר לבנות, למכור ולמשכן כשמגיע התור של ${esc(P.name)}.`}</p>`;
   dlg.dataset.i = i; const top = dlg.scrollTop;
   open(`<h2 id="dt" class="sr">${esc(q.name)}</h2>${sign(i, squareLine(i))}${acts ? `<div class="acts">${acts}</div>` : ''}${t}`, 'deed'); dlg.scrollTop = top;
   dlg.querySelectorAll('[data-m]').forEach(b => b.onclick = () => b.dataset.m === 'trade' ? trade(o === w ? undefined : o, i) : doAct({ type: b.dataset.m, sq: i }));
@@ -189,5 +193,7 @@ function rules() {
   open(`<h2 id="dt">איך משחקים</h2><div class="msg"><p><b>המטרה:</b> להישאר עם כסף אחרי שכל השאר עברו לפתח תקווה.</p><p>זורקים קוביות ומתקדמים. נחתת על נכס פנוי? אפשר לקנות. נחתת על נכס של מישהו אחר? משלמים.</p><p><b>שכונה שלמה</b> ${s.opts.double ? 'מכפילה את שכר הדירה ו' : ''}מאפשרת לבנות. בונים באופן שווה בכל השכונה, עד ארבע דירות ואז בניין.</p><p><b>דאבל</b> נותן עוד זריקה. שלושה ברצף, והולכים לאיבוד בסנטר.</p><p><b>הסנטר:</b> דאבל מוציא מיד. תשלום או כרטיס מוציאים, וממשיכים רק בתור הבא. ${s.opts.jailRent ? 'גם מי שאבוד שם מקבל שכר דירה.' : 'מי שאבוד שם לא מקבל שכר דירה.'}</p><p><b>חיפוש חניה:</b> ${s.opts.pot ? 'לוקחים את הקופה שנאספה מארנונה, דו"חות וקנסות.' : 'לא משלמים ולא מקבלים.'} התור נעצר, גם אחרי דאבל.</p><p><b>נתיבי איילון:</b> מעבר ${D.salary}, נחיתה בול בקוביות ${s.opts.start}.</p><p><b>אין כסף?</b> אפשר למכור דירות בחצי מחיר או למשכן נכסים. פדיון עולה 10% יותר.</p><p>לחיצה על נכס, בלוח או ברשימות, מציגה את המחירים ומאפשרת לבנות, למכור ולמשכן.</p></div>`);
 }
 globalThis.HON_UI = { get state() { return s; }, set(x) { s = x; play(); } };
-setup();
+// a new version of the page reloads it: go straight back to the game
+const hot = globalThis.claude?.hot; hot?.snapshot?.(() => ({ s }));
+if (hot?.ready) hot.ready(d => { if (d?.s?.v === 2) { s = d.s; play(); } else setup(); }); else setup();
 })();

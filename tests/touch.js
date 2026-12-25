@@ -25,6 +25,12 @@ const { chromium, devices } = require('playwright'), path = require('path'), ass
     // trade with the slider
     await p.selectOption('#to', '1'); assert(await p.isChecked('[data-a="5"]')); const r = await p.locator('#zr').boundingBox(); await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); await p.waitForTimeout(80); const cash = +await p.inputValue('#zc'); assert(cash > 500 && cash < 1000, 'slider ' + cash); await shot('offer');
     await p.tap('#send'); await p.waitForTimeout(200); await p.tap('[data-a=accept]'); await p.waitForTimeout(200); assert.equal(await S(() => HON_UI.state.own[5]), 1); assert((await p.textContent('#log li')).includes('תחנת ההגנה'));
+    // short of cash on a free street: mortgage the station, then buy
+    await put('short', { phase: 'buy', players: await S(() => { const q = HON_UI.state.players; q[0].cash = 100; q[0].pos = 18; return q; }) }); assert(await p.isDisabled('[data-a=buy]')); await p.tap('#mine [data-l="5"]'); await p.tap('[data-m=mortgage]'); await p.waitForTimeout(100); await p.tap('.close'); await p.tap('[data-a=buy]'); await p.waitForTimeout(100); assert.equal(await S(() => HON_UI.state.own[18]), 0);
+    // an offer stays in the log and can be opened
+    await S(() => { const s = HON_UI.state; s.phase = 'end'; HON.act(s, { type: 'offer', to: 1, give: { cash: 20, free: 0, lots: [12] }, get: { cash: 0, free: 0, lots: [13] } }); HON.act(s, { type: 'reject' }); HON_UI.set(s); }); await p.waitForTimeout(150);
+    if (name === 'desk' || name === 'mid') { await p.hover('#log .dl'); await p.waitForTimeout(100); assert(/הקאמרי[^]*שדרות וושינגטון/.test(await p.textContent('#tip'))); await shot('tip'); await p.mouse.move(2, 2); }
+    await p.tap('#log .dl'); await p.waitForTimeout(100); assert((await p.textContent('#dlg')).includes('הקאמרי')); await p.tap('.close');
     await p.screenshot({ path: `${out}/${name}-full.png`, fullPage: true }); console.log(name, 'ok');
   }));
   await b.close();
