@@ -225,5 +225,7 @@ function bot(s) {
     }
   }
 }
-globalThis.HON = { create, act, actor, bot, rent, rentAt, can, lots, worth, full, members, say, alive, judge, JAIL, N };
+// how long a computer player waits before its next move, so people can follow
+const pause = s => ({ card: 4200, end: 2400, buy: 2000, trade: 2500, roll: 1500 }[s.phase] || 1600) * (s.slow ? 1 : .4);
+globalThis.HON = { pause, create, act, actor, bot, rent, rentAt, can, lots, worth, full, members, say, alive, judge, JAIL, N };
 })();

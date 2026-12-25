@@ -62,7 +62,6 @@ input,select{width:100%;min-height:44px;padding:6px 10px;border:1px solid #9a8b6
 .gr>div{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
 .mp{position:relative;min-height:40px;padding:1px;border:3px solid var(--o);border-radius:6px;background:#fff;font-size:12px;line-height:1.05;font-weight:500}.n4 .mp{font-size:11px;letter-spacing:-.2px;padding:0}.mp.none{border:1px dashed #a8997a;background:none;color:var(--soft)}.mp.mo{background:repeating-linear-gradient(45deg,#fff 0 5px,#d9d2c2 5px 9px)}.mp .hm{display:flex;justify-content:center;margin-top:1px}.mp .hm:empty{display:none}
 #pot{width:max-content;margin:2cqw auto 0;padding:1px 8px;border-radius:8px;font-weight:600;font-size:clamp(12px,2cqw,16px);background:#fff6e3cc}.dice{min-height:12cqw}
-.go{transform:translateX(var(--x));animation:go linear infinite}.go.back{animation-name:gob}@keyframes go{from{transform:translateX(-50px)}to{transform:translateX(650px)}}@keyframes gob{from{transform:translateX(650px)}to{transform:translateX(-50px)}}
 .lg1,.lg2{transform-origin:0 -14px;animation:step 1s ease-in-out infinite alternate}.lg2{animation-name:step2}.run .lg1,.run .lg2{animation-duration:.32s}@keyframes step{from{transform:rotate(-20deg)}to{transform:rotate(20deg)}}@keyframes step2{from{transform:rotate(20deg)}to{transform:rotate(-20deg)}}
 .log .dl{background:#ffe08a;font-weight:600;border-radius:5px;cursor:pointer;padding-inline:6px}.log .dl:hover{background:var(--sun)}
 #tip{position:fixed;z-index:9;width:min(340px,calc(100vw - 16px));border:2px solid var(--ink);box-shadow:0 4px 16px #0006;pointer-events:none}
@@ -95,5 +94,15 @@ dialog h2{font-size:24px;margin-bottom:10px}dialog table,.act table{width:100%;b
  .sq .own{font-size:clamp(8.5px,1.5cqw,15px);height:calc(1.08em + 9px);display:grid;place-items:center}.own svg{display:block;height:calc(1.08em + 5px);width:auto}.sq.s1 .own,.sq.s3 .own{width:calc(1.08em + 9px);height:auto}.owned .n small{visibility:hidden}.s1.owned .n small,.s3.owned .n small{display:none}.s1.owned .n{padding-left:22px}.s3.owned .n{padding-right:22px}
  .sq .bar{height:13%}.s1 .bar,.s3 .bar{height:17%}.bar i{width:9px;height:9px}.bar i.big{width:20px;height:11px}.bar{gap:3px!important}.die{width:7.4cqw;height:7.4cqw;border-radius:1.5cqw;padding:.9cqw}.dice{margin-top:.3cqw}.pc{width:4.4cqw;height:4.4cqw}
 }
-@media(prefers-reduced-motion:reduce){.go,.lg1,.lg2{animation:none}.pc{transition:none}.roll .die{animation:none}}
+@media(prefers-reduced-motion:reduce){.lg1,.lg2{animation:none}.pc{transition:none}.roll .die{animation:none}}
 #pot:empty{display:none}
+/* rooms */
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#e6ecf3;border-radius:12px;padding:4px;margin-bottom:18px}.modes button{border:0;background:none;border-radius:9px;min-height:44px;font-weight:600}.modes .on{background:var(--sign);color:#fff}
+.gap{margin-top:18px!important}.join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.join input{font-size:20px;text-align:center;letter-spacing:2px}.join input::placeholder{letter-spacing:0;font-size:16px}.bad[role=alert]{color:#b3261e;font-weight:600}
+.lob{display:flex;justify-content:space-between;align-items:center;gap:16px;background:#fff;border-radius:12px;padding:12px}.lob p{margin:0}.big{font:400 clamp(38px,11vw,60px)/1.1 Sign,Arial;letter-spacing:2px;color:var(--sign);direction:ltr}.lob .b{font-size:14px;min-height:40px;overflow-wrap:anywhere}.qr{flex:none;width:clamp(116px,32vw,190px)}.qr svg{display:block;width:100%;height:auto}
+.seat{display:flex;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid var(--line)}.seat span:not(.dot){color:var(--soft);margin-inline-start:auto}
+#net{position:fixed;inset:auto 0 0;z-index:20;padding:10px;text-align:center;background:var(--ink);color:#fff;font-weight:600}
+.ps em{font-style:normal;font-size:13px;color:#b3261e}.code{color:#fff;white-space:nowrap}
+/* a phone whose board is on the television */
+.pad #board{display:none}.pad .act{height:300px}.tv .lots .panel,.tv .side{cursor:default}
+@media(min-width:900px){.ps em{grid-column:2;grid-row:2}#pad{display:none}}
